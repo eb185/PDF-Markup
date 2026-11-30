@@ -190,7 +190,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
     <div class="row" style="margin-top:10px"><button class="btn" id="svFlatShare">Share / OneDrive…</button><button class="btn" id="svFlat">Save to Downloads</button></div></div>
   <p class="hint" style="white-space:normal;padding:10px 0 0">Share sends the PDF to OneDrive, Drive, email, Teams or a text. Pick OneDrive and choose the project folder.</p>
 </div></section>
-<section class="sheet" id="sHelp"><div class="sh"><span>How to use <small style="color:var(--mut);font-weight:400;font-size:13px">v1.5</small></span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
+<section class="sheet" id="sHelp"><div class="sh"><span>How to use <small style="color:var(--mut);font-weight:400;font-size:13px">v1.6</small></span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
   <div class="filt" id="hNav"><button class="chip" data-h="h1">Start</button><button class="chip" data-h="h2">Tools</button><button class="chip" data-h="h3">Measure</button><button class="chip" data-h="h4">Review</button><button class="chip" data-h="h5">Save</button><button class="chip" data-h="h6">Other devices</button></div>
   <h4 id="h1">Getting started</h4>
   <ol><li>Install once: open the app's web address in Chrome and tap <b>Install</b> (or three-dot menu → <b>Install app</b>). It then opens from its own home-screen icon, full screen, and works offline.</li>
@@ -203,7 +203,8 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <p>Undo and redo are at the top. Nothing is lost if you close the app: markups autosave for each file on this device.</p>
   <h4 id="h3">Measuring</h4>
   <ol><li>Tap the ruler icon at the top and choose the sheet scale (e.g. 1/4" = 1'-0"). Leave <b>Apply to every page</b> on unless sheets differ.</li>
-  <li>Or tap <b>Calibrate</b>, drag across a dimension you know, and type its real length.</li>
+  <li>Or tap <b>Calibrate</b> and drag across a dimension you know. The line stays on screen with round handles: drag them (the magnifier helps) until both ends sit exactly on the dimension, then tap <b>Set length</b> and type the real length.</li>
+  <li>You can also calibrate from any length dimension you've placed: <b>Select</b> it, fine-tune its ends, then tap <b>Calibrate from this</b>.</li>
   <li><b>Length:</b> drag from end to end. <b>Area:</b> tap each corner, then <b>Done</b> (or tap the first corner again). <b>Count:</b> tap each item, then <b>Done</b>.</li>
   <li><b>Fine-tuning:</b> while you draw, a magnifier appears above your finger with a crosshair, so you can see exactly where the end lands. To adjust a finished dimension, choose <b>Select</b>, tap it and drag its round handles; the length updates live.</li>
   <li>Open the list icon to see total length, area and count, filter by type, or <b>Export CSV</b> for a spreadsheet.</li></ol>
@@ -476,7 +477,7 @@ $('#tdOk').onclick=()=>{const v=$('#tdA').value.replace(/\s+$/,'');const cb=text
 const PTYPES=['line','arrow','length','area','poly','polyline','callout','count'],BOXT=['rect','ellipse','cloud'];
 function grips(m){if(PTYPES.includes(m.type))return m.pts;if(BOXT.includes(m.type)){const [x,y,X,Y]=box2(m.pts);return [[x,y],[X,y],[X,Y],[x,Y]]}return []}
 function gripSetter(m,k){if(PTYPES.includes(m.type))return q=>{m.pts[k]=q};const o=grips(m)[(k+2)%4].slice();return q=>{m.pts=[o,q]}}
-const mtxt=m=>{try{const r=measure(m);return r&&m.type!=='count'?r.t:''}catch(e){return ''}};
+const mtxt=m=>{if(m.cal)return '';try{const r=measure(m);return r&&m.type!=='count'?r.t:''}catch(e){return ''}};
 const LP=$('#loupe'),LC=LP.querySelector('canvas'),LX=LC.getContext('2d'),LT=LP.querySelector('span');
 function loupe(cx,cy,pi,q,txt){const pg=pages[pi];if(!pg)return;LP.style.display='block';
   const W=LC.width,span=46/zoom;LX.fillStyle='#fff';LX.fillRect(0,0,W,W);
@@ -549,7 +550,7 @@ viewer.addEventListener('contextmenu',e=>e.preventDefault());
 
 function finishDraft(){const d=draft;draft=null;if(!d)return;const pi=d.page;
   if(SHAPE.includes(d.type)&&dist(d.pts[0],d.pts[1])<4/zoom){drawPage(pi);if(d.type==='callout')toast('Drag from the point you are calling out to where the note goes');return}
-  if(d.cal){calib=false;drawPage(pi);calLen={pts:polyLen(d.pts),page:pi};$('#calV').value='';$('#calI').value='';openSheet('sCal');setTimeout(()=>$('#calV').focus(),240);return}
+  if(d.cal){calib=false;d.width=1;const m=commit(d);setTool('select');sel=m.id;calPending=m.id;drawAll();renderProps();showFinish();toast('Drag the round ends to fine-tune, then tap Set length',4500);return}
   if(d.type==='callout'){drawPage(pi);textDlg('Callout note','', 'Place',v=>{if(v){d.text=v;commit(d)}});return}
   commit(d)}
 function doTap(h){
@@ -560,18 +561,23 @@ function doTap(h){
   if(tool==='stamp'){const m=newM('stamp',h.pi,[h.q]);commit(m);return}
   if(tool==='count'){const m=countId&&M.find(x=>x.id===countId);if(m&&m.page===h.pi){pushUndo();m.pts.push(h.q);changed(m.page)}else{countId=commit(newM('count',h.pi,[h.q])).id}showFinish();return}
 }
-function showFinish(){let t='';if(tool==='area'&&draft&&draft.type==='area')t=`Area · ${draft.pts.length} point${draft.pts.length>1?'s':''}`;
+let calPending=null;
+function openCal(m,temp){calLen={pts:polyLen(m.pts),page:m.page,id:temp?m.id:null};$('#calV').value='';$('#calI').value='';openSheet('sCal');setTimeout(()=>$('#calV').focus(),240)}
+function cancelCal(){if(!calPending)return;const id=calPending;calPending=null;M=M.filter(x=>x.id!==id);if(sel===id)sel=null;changed();renderProps();$('#finish').classList.remove('on');$('#finOk').textContent='Done'}
+function showFinish(){let t='';if(calPending&&M.some(x=>x.id===calPending)){$('#finT').textContent='Calibration line';$('#finOk').textContent='Set length';$('#finX').style.display='';$('#finish').classList.add('on');return}
+  $('#finOk').textContent='Done';if(tool==='area'&&draft&&draft.type==='area')t=`Area · ${draft.pts.length} point${draft.pts.length>1?'s':''}`;
   else if(tool==='count'&&countId){const m=M.find(x=>x.id===countId);if(m)t=`Count · ${m.pts.length}`}
   $('#finT').textContent=t;$('#finish').classList.toggle('on',!!t);$('#finX').style.display=tool==='area'?'':'none'}
 function finishMulti(cancel){if(draft&&draft.type==='area'){const d=draft;draft=null;if(!cancel&&d.pts.length>2){delete d.open;commit(d)}else drawPage(d.page)}countId=null;$('#finish').classList.remove('on')}
-$('#finOk').onclick=()=>finishMulti();$('#finX').onclick=()=>finishMulti(true);
+$('#finOk').onclick=()=>{if(calPending){const m=M.find(x=>x.id===calPending);if(m)return openCal(m,1)}finishMulti()};$('#finX').onclick=()=>{if(calPending)return cancelCal();finishMulti(true)};
 
 /* ---------- tools + properties ---------- */
 $('#tools').innerHTML=TOOLS.map(([id,n])=>`<button class="tool" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 24 24"><path d="${I[id]}"/></svg>${n}</button>`).join('');
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)setTool(b.dataset.t)});
-function setTool(t){finishMulti();calib=false;tool=t;if(t!=='select'&&sel){sel=null;drawAll()}$$('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===t));renderProps();ls.set('tool',t)}
+function setTool(t){if(calPending&&!(t==='select'&&tool==='select'))cancelCal();finishMulti();calib=false;tool=t;if(t!=='select'&&sel){sel=null;drawAll()}$$('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===t));renderProps();ls.set('tool',t)}
 function renderProps(){const m=sel&&M.find(x=>x.id===sel),t=m?m.type:tool,cur=m||tp(t);let h='';
   if(m){if(['text','callout'].includes(m.type))h+='<button class="chip" data-a="edit">Edit text</button>';
+    if(m.type==='length')h+=m.cal?'<button class="chip on" data-a="calset">Set length</button><button class="chip" data-a="calx">Cancel calibration</button><span class="sep"></span>':'<button class="chip" data-a="calfrom">Calibrate from this</button>';
     h+=Object.keys(STATUS).map(k=>`<button class="chip st${m.status===k?' on':''}" data-stat="${k}" style="${m.status===k?'background:'+STATUS[k]+';border-color:'+STATUS[k]+';color:#fff':''}">${k==='Rejected'?'✕':'✓'} ${k}</button>`).join('')+'<span class="sep"></span>';
     h+='<button class="chip" data-a="dup">Duplicate</button><button class="chip warn" data-a="del">Delete</button>';
     const ms=measure(m);if(ms)h+=`<span class="hint"><b>${esc(ms.t)}</b></span>`;h+='<span class="sep"></span>'}
@@ -594,6 +600,9 @@ $('#props').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.a==='dup'&&m){const c=JSON.parse(JSON.stringify(m));delete c.status;delete c.statusBy;delete c.statusAt;c.pts.forEach(p=>{p[0]+=12;p[1]+=12});const n=commit(c);sel=n.id;drawPage(n.page)}
   if(d.a==='edit'&&m){textDlg('Edit text',m.text,'Save',v=>{if(v)apply(x=>x.text=v)});return}
   if(d.a==='scale'){openScale();return}
+  if(d.a==='calset'&&m){openCal(m,1);return}
+  if(d.a==='calx'){cancelCal();return}
+  if(d.a==='calfrom'&&m){openCal(m,0);return}
   ls.set('tp',TP);renderProps()});
 
 /* ---------- sheets ---------- */
@@ -659,10 +668,12 @@ $('#calU').onchange=e=>{$('#calI').style.display=e.target.value==='ft'?'':'none'
 $('#calOk').onclick=()=>{const u=$('#calU').value,v=parseFloat($('#calV').value)||0,inch=parseFloat($('#calI').value)||0;
   const real=u==='ft'?v+inch/12:u==='m'?v:v/1000;if(!calLen||!(real>0)){toast('Enter the real length');return}
   const s={label:'Calibrated · '+(u==='ft'?fmtLen(real,'ft'):fmtLen(real,'m')),unit:u==='ft'?'ft':'m',per:real/calLen.pts};
-  setScale(s,$('#calAll').checked,calLen.page);closeSheets();toast('Scale calibrated')};
+  setScale(s,$('#calAll').checked,calLen.page);closeSheets();
+  if(calLen.id){M=M.filter(x=>x.id!==calLen.id);if(sel===calLen.id)sel=null;calPending=null;$('#finish').classList.remove('on');$('#finOk').textContent='Done';changed();renderProps()}
+  toast('Scale calibrated')};
 
 /* help */
-const APP_VERSION='1.5 · finger select fix';$('#ver').textContent='App version '+APP_VERSION;
+const APP_VERSION='1.6 · adjustable calibration';$('#ver').textContent='App version '+APP_VERSION;
 const TIPS={select:'Tap a markup to select it; drag to move. Drag the round handles to adjust dimension ends, corners and points. Then edit text, duplicate, delete or set status.',pan:'Drag to move around the sheet.',pen:'Freehand sketching.',hl:'Wide see-through marker for highlighting.',text:'Tap where the note goes, type, Place.',callout:'Drag from the point you are calling out to where the note box goes, then type.',cloud:'Drag a box to draw a revision cloud.',rect:'Drag a box.',ellipse:'Drag a box to fit the ellipse.',line:'Drag from start to end.',arrow:'Drag from tail to point.',length:'Drag across what you want to measure.',area:'Press on each corner (slide to fine-tune with the magnifier, lift to place), then Done.',count:'Tap each item; numbers add up. Done to finish.',stamp:'Pick a stamp in the bar above, then tap the page.',eraser:'Tap a markup to delete it.'};
 $('#hTools').innerHTML=TOOLS.map(([id,n])=>`<li><svg viewBox="0 0 24 24"><path d="${I[id]}"/></svg><span><b>${n}</b> · ${TIPS[id]}</span></li>`).join('');
 $('#bHelp').onclick=$('#bHelp2').onclick=()=>{openSheet('sHelp');$('#sHelp .sb').scrollTop=0};
