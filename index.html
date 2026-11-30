@@ -94,6 +94,9 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
 .mi small{color:var(--mut);display:block}
 .help h4{font-size:17px;margin:22px 0 6px;scroll-margin-top:8px}.help ol,.help ul{margin:0;padding-left:22px}.help li{margin:6px 0;line-height:1.45}.help p{margin:10px 0;color:var(--mut)}
 .tl{list-style:none;padding:0!important}.tl li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;margin:9px 0}.tl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.pill{}#loupe{position:fixed;left:0;top:0;width:136px;display:none;z-index:30;pointer-events:none;text-align:center}
+#loupe canvas{width:136px;height:136px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,.45);background:#fff;display:block}
+#loupe span{display:inline-block;margin-top:6px;background:#000d;color:#fff;font-weight:700;font-size:15px;padding:3px 10px;border-radius:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill{display:inline-block;margin-top:4px;color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px}
 .mi .v{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .dot{width:12px;height:12px;border-radius:50%}
@@ -155,6 +158,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
 <div id="tools" role="toolbar" aria-label="Markup tools"></div>
 <input type="file" id="file" accept="application/pdf,.pdf" hidden>
 <div id="finish"><span id="finT"></span><button class="chip" id="finX">Cancel</button><button class="chip on" id="finOk">Done</button></div>
+<div id="loupe"><canvas width="272" height="272"></canvas><span></span></div>
 <div id="scrim"></div>
 <div id="toast" role="status"></div>
 <div id="busy"><div id="busyT">Opening…</div></div>
@@ -201,6 +205,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <ol><li>Tap the ruler icon at the top and choose the sheet scale (e.g. 1/4" = 1'-0"). Leave <b>Apply to every page</b> on unless sheets differ.</li>
   <li>Or tap <b>Calibrate</b>, drag across a dimension you know, and type its real length.</li>
   <li><b>Length:</b> drag from end to end. <b>Area:</b> tap each corner, then <b>Done</b> (or tap the first corner again). <b>Count:</b> tap each item, then <b>Done</b>.</li>
+  <li><b>Fine-tuning:</b> while you draw, a magnifier appears above your finger with a crosshair, so you can see exactly where the end lands. To adjust a finished dimension, choose <b>Select</b>, tap it and drag its round handles; the length updates live.</li>
   <li>Open the list icon to see total length, area and count, filter by type, or <b>Export CSV</b> for a spreadsheet.</li></ol>
   <h4 id="h4">Review status</h4>
   <ol><li>Choose <b>Select</b> and tap a markup.</li>
@@ -375,7 +380,8 @@ function drawPage(i){const pg=pages[i];if(!pg)return;let h='';
   for(const m of M)if(m.page===i)h+=shapes(m).map(prim).join('');
   for(const r of hits[i]||[])h+=`<rect x="${r2(r[0])}" y="${r2(r[1])}" width="${r2(r[2])}" height="${r2(r[3])}" fill="#ffb000" fill-opacity=".4" stroke="#ff8a00" stroke-width=".6"/>`;
   const sm=sel&&M.find(m=>m.id===sel);
-  if(sm&&sm.page===i){const b=bbox(sm),z=1/zoom;h+=`<rect x="${r2(b[0]-3)}" y="${r2(b[1]-3)}" width="${r2(b[2]-b[0]+6)}" height="${r2(b[3]-b[1]+6)}" fill="none" stroke="#2f7bf6" stroke-width="${r2(1.5*z)}" stroke-dasharray="${r2(5*z)} ${r2(3*z)}"/>`}
+  if(sm&&sm.page===i){const b=bbox(sm),z=1/zoom;h+=`<rect x="${r2(b[0]-3)}" y="${r2(b[1]-3)}" width="${r2(b[2]-b[0]+6)}" height="${r2(b[3]-b[1]+6)}" fill="none" stroke="#2f7bf6" stroke-width="${r2(1.5*z)}" stroke-dasharray="${r2(5*z)} ${r2(3*z)}"/>`;
+    for(const g of grips(sm))h+=`<circle cx="${r2(g[0])}" cy="${r2(g[1])}" r="${r2(7*z)}" fill="#fff" stroke="#2f7bf6" stroke-width="${r2(2.5*z)}"/>`}
   for(const m of M)if(m.page===i&&STATUS[m.status]){const b=bbox(m),x=b[2],y=b[1],c=STATUS[m.status];
     h+=`<g><circle cx="${r2(x)}" cy="${r2(y)}" r="6.5" fill="${c}" stroke="#fff" stroke-width="1.2"/><path d="${m.status==='Rejected'?`M${r2(x-2.6)} ${r2(y-2.6)}L${r2(x+2.6)} ${r2(y+2.6)}M${r2(x+2.6)} ${r2(y-2.6)}L${r2(x-2.6)} ${r2(y+2.6)}`:`M${r2(x-3)} ${r2(y+.2)}L${r2(x-.8)} ${r2(y+2.5)}L${r2(x+3.2)} ${r2(y-2.4)}`}" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`}
   if(draft&&draft.page===i)h+=shapes(draft).map(prim).join('');
@@ -465,6 +471,25 @@ let textCb=null;
 function textDlg(title,val,btn,cb){$('#tdT').textContent=title;$('#tdA').value=val||'';$('#tdOk').textContent=btn;textCb=cb;openSheet('sText');setTimeout(()=>$('#tdA').focus(),240)}
 $('#tdOk').onclick=()=>{const v=$('#tdA').value.replace(/\s+$/,'');const cb=textCb;textCb=null;closeSheets();if(cb)cb(v)};
 
+/* ---------- grips + magnifier ---------- */
+const PTYPES=['line','arrow','length','area','poly','polyline','callout','count'],BOXT=['rect','ellipse','cloud'];
+function grips(m){if(PTYPES.includes(m.type))return m.pts;if(BOXT.includes(m.type)){const [x,y,X,Y]=box2(m.pts);return [[x,y],[X,y],[X,Y],[x,Y]]}return []}
+function gripSetter(m,k){if(PTYPES.includes(m.type))return q=>{m.pts[k]=q};const o=grips(m)[(k+2)%4].slice();return q=>{m.pts=[o,q]}}
+const mtxt=m=>{try{const r=measure(m);return r&&m.type!=='count'?r.t:''}catch(e){return ''}};
+const LP=$('#loupe'),LC=LP.querySelector('canvas'),LX=LC.getContext('2d'),LT=LP.querySelector('span');
+function loupe(cx,cy,pi,q,txt){const pg=pages[pi];if(!pg)return;LP.style.display='block';
+  const W=LC.width,span=46/zoom;LX.fillStyle='#fff';LX.fillRect(0,0,W,W);
+  if(pg.rs&&pg.canvas.width){const s=pg.rs,sw=span*s;try{LX.drawImage(pg.canvas,q[0]*s-sw/2,q[1]*s-sw/2,sw,sw,0,0,W,W)}catch(e){}}
+  const k=W/span,ms=M.filter(m=>m.page===pi&&(!G||G.m!==m)).concat(draft&&draft.page===pi?[draft]:[]).concat(G&&G.m?[G.m]:[]);
+  LX.save();LX.translate(W/2-q[0]*k,W/2-q[1]*k);LX.scale(k,k);
+  for(const m of ms)for(const o of shapes(m)){if(o.k!=='p'||!o.s||!o.w)continue;LX.globalAlpha=o.op??1;LX.strokeStyle=o.s;LX.lineWidth=o.w;LX.lineCap=o.cap?'round':'butt';try{LX.stroke(new Path2D(o.d))}catch(e){}}
+  LX.restore();LX.globalAlpha=1;
+  const c=W/2;LX.strokeStyle='#d9411f';LX.lineWidth=2;LX.beginPath();LX.moveTo(c,0);LX.lineTo(c,c-8);LX.moveTo(c,c+8);LX.lineTo(c,W);LX.moveTo(0,c);LX.lineTo(c-8,c);LX.moveTo(c+8,c);LX.lineTo(W,c);LX.stroke();
+  LX.beginPath();LX.arc(c,c,3,0,7);LX.fillStyle='#d9411f';LX.fill();
+  LT.textContent=txt||'';LT.style.display=txt?'':'none';
+  let top=cy-200;if(top<8)top=cy+60;LP.style.left=Math.max(6,Math.min(innerWidth-142,cx-68))+'px';LP.style.top=top+'px'}
+const hideLoupe=()=>{LP.style.display='none'};
+
 /* ---------- pointer input ---------- */
 const ptrs=new Map();let G=null;
 function pageAt(cx,cy){for(const pg of pages){if(!pg.vis)continue;const r=pg.el.getBoundingClientRect();if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom)return {pi:pg.i,q:[(cx-r.left)/zoom,(cy-r.top)/zoom]}}return null}
@@ -473,15 +498,22 @@ function hitTest(h){if(!h)return null;const t=12/zoom;for(let i=M.length-1;i>=0;
 viewer.addEventListener('pointerdown',e=>{
   if(!doc)return;try{viewer.setPointerCapture(e.pointerId)}catch(er){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===2){if(G&&G.mode==='draw'){const pi=draft&&draft.page;draft=null;if(pi!=null)drawPage(pi)}
+  if(ptrs.size===2){hideLoupe();if(G&&G.mode==='draw'){const pi=draft&&draft.page;draft=null;if(pi!=null)drawPage(pi)}
+    if(G&&G.mode==='vertex'&&draft){draft.pts.pop();const pi=draft.page;if(!draft.pts.length)draft=null;drawPage(pi);showFinish()}
+    if(G&&G.mode==='grip'&&G.set)changed(G.pi);
     const [a,b]=[...ptrs.values()];G={mode:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};return}
   if(ptrs.size>2)return;
   const h=pageAt(e.clientX,e.clientY),fingerPan=settings.penOnly&&e.pointerType==='touch';
   G={mode:'tap',sx:e.clientX,sy:e.clientY,sl:viewer.scrollLeft,st:viewer.scrollTop,h};
   if(e.button===1||tool==='pan'||fingerPan||!h){G.mode='pan';return}
   const t=calib?'length':tool;
-  if(FREE.includes(t)||SHAPE.includes(t)){draft=newM(t,h.pi,FREE.includes(t)?[h.q]:[h.q,h.q.slice()]);if(calib){draft.cal=1;draft.color='#2f7bf6'}G.mode='draw';G.pi=h.pi;drawPage(h.pi);return}
-  if(tool==='select'){const m=hitTest(h);if(m){const was=sel;sel=m.id;if(was!==sel){drawAll();renderProps()}G.mode='move';G.m=m;G.last=h.q;G.pushed=false}}
+  if(FREE.includes(t)||SHAPE.includes(t)){draft=newM(t,h.pi,FREE.includes(t)?[h.q]:[h.q,h.q.slice()]);if(calib){draft.cal=1;draft.color='#2f7bf6'}G.mode='draw';G.pi=h.pi;drawPage(h.pi);if(!FREE.includes(t))loupe(e.clientX,e.clientY,h.pi,h.q,'');return}
+  if(tool==='area'){if(!draft||draft.type!=='area'||draft.page!==h.pi){finishMulti(true);draft=newM('area',h.pi,[]);draft.open=1}
+    draft.pts.push(h.q.slice());G.mode='vertex';G.pi=h.pi;drawPage(h.pi);loupe(e.clientX,e.clientY,h.pi,h.q,'');return}
+  if(tool==='select'){const sm=sel&&M.find(x=>x.id===sel);
+    if(sm&&sm.page===h.pi){const gs=grips(sm);let k=-1,best=24/zoom;gs.forEach((g,i)=>{const d=dist(g,h.q);if(d<best){best=d;k=i}});
+      if(k>=0){G.mode='grip';G.m=sm;G.k=k;G.set=null;G.pi=h.pi;G.off=[gs[k][0]-h.q[0],gs[k][1]-h.q[1]];loupe(e.clientX,e.clientY,h.pi,gs[k],mtxt(sm));return}}
+    const m=hitTest(h);if(m){const was=sel;sel=m.id;if(was!==sel){drawAll();renderProps()}G.mode='move';G.m=m;G.last=h.q;G.pushed=false}}
 });
 viewer.addEventListener('pointermove',e=>{
   const p=ptrs.get(e.pointerId);if(!p||!G)return;p.x=e.clientX;p.y=e.clientY;
@@ -492,16 +524,21 @@ viewer.addEventListener('pointermove',e=>{
   if(G.mode==='pan'){viewer.scrollLeft=G.sl-(e.clientX-G.sx);viewer.scrollTop=G.st-(e.clientY-G.sy);return}
   if(G.mode==='draw'&&draft){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     if(FREE.includes(draft.type)){for(const ev of (evs.length?evs:[e])){const q=toPage(G.pi,ev.clientX,ev.clientY),l=draft.pts[draft.pts.length-1];if(dist(q,l)>0.8/zoom)draft.pts.push(q)}}
-    else draft.pts[1]=toPage(G.pi,e.clientX,e.clientY);
+    else{draft.pts[1]=toPage(G.pi,e.clientX,e.clientY);loupe(e.clientX,e.clientY,G.pi,draft.pts[1],draft.cal?'':mtxt(draft))}
     drawPage(G.pi);return}
+  if(G.mode==='vertex'&&draft){const q=toPage(G.pi,e.clientX,e.clientY);draft.pts[draft.pts.length-1]=q;drawPage(G.pi);loupe(e.clientX,e.clientY,G.pi,q,'');return}
+  if(G.mode==='grip'){const r=toPage(G.pi,e.clientX,e.clientY),q=[r[0]+G.off[0],r[1]+G.off[1]];
+    if(!G.set){pushUndo();G.m=M.find(x=>x.id===G.m.id);G.set=gripSetter(G.m,G.k)}G.set(q);drawPage(G.pi);loupe(e.clientX,e.clientY,G.pi,q,mtxt(G.m));return}
   if(G.mode==='move'){const q=toPage(G.m.page,e.clientX,e.clientY),dx=q[0]-G.last[0],dy=q[1]-G.last[1];if(!G.pushed){if(!moved)return;pushUndo();G.pushed=true;G.m=M.find(x=>x.id===G.m.id)}
     G.m.pts.forEach(pp=>{pp[0]+=dx;pp[1]+=dy});G.last=q;drawPage(G.m.page)}
 });
 function endPtr(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(!G)return;
   if(G.mode==='pinch'){if(!ptrs.size)G=null;else G={mode:'none'};return}
   if(G.mode==='none'){if(!ptrs.size)G=null;return}
-  const g=G;G=null;
-  if(e.type==='pointercancel'){if(g.mode==='draw'){const pi=draft.page;draft=null;drawPage(pi)}return}
+  const g=G;G=null;hideLoupe();
+  if(e.type==='pointercancel'){if(g.mode==='draw'){const pi=draft.page;draft=null;drawPage(pi)}if(g.mode==='grip'&&g.set)changed(g.pi);return}
+  if(g.mode==='grip'){if(g.set){changed(g.pi);renderProps()}return}
+  if(g.mode==='vertex'){if(draft&&draft.pts.length>3&&dist(draft.pts[draft.pts.length-1],draft.pts[0])<14/zoom){draft.pts.pop();finishMulti();return}drawPage(g.pi);showFinish();return}
   if(g.mode==='draw')finishDraft();
   else if(g.mode==='move'){if(g.pushed)changed(g.m.page)}
   else if(g.mode==='tap')doTap(g.h)}
@@ -521,8 +558,7 @@ function doTap(h){
   if(tool==='text'){textDlg('Text','','Place',v=>{if(v){const m=newM('text',h.pi,[h.q]);m.text=v;commit(m)}});return}
   if(tool==='stamp'){const m=newM('stamp',h.pi,[h.q]);commit(m);return}
   if(tool==='count'){const m=countId&&M.find(x=>x.id===countId);if(m&&m.page===h.pi){pushUndo();m.pts.push(h.q);changed(m.page)}else{countId=commit(newM('count',h.pi,[h.q])).id}showFinish();return}
-  if(tool==='area'){if(!draft||draft.type!=='area'||draft.page!==h.pi){draft=newM('area',h.pi,[h.q]);draft.open=1}
-    else if(draft.pts.length>2&&dist(h.q,draft.pts[0])<14/zoom){finishMulti();return}else draft.pts.push(h.q);drawPage(h.pi);showFinish()}}
+}
 function showFinish(){let t='';if(tool==='area'&&draft&&draft.type==='area')t=`Area · ${draft.pts.length} point${draft.pts.length>1?'s':''}`;
   else if(tool==='count'&&countId){const m=M.find(x=>x.id===countId);if(m)t=`Count · ${m.pts.length}`}
   $('#finT').textContent=t;$('#finish').classList.toggle('on',!!t);$('#finX').style.display=tool==='area'?'':'none'}
@@ -625,7 +661,7 @@ $('#calOk').onclick=()=>{const u=$('#calU').value,v=parseFloat($('#calV').value)
   setScale(s,$('#calAll').checked,calLen.page);closeSheets();toast('Scale calibrated')};
 
 /* help */
-const TIPS={select:'Tap a markup to select it; drag to move. Then edit text, duplicate, delete or set status.',pan:'Drag to move around the sheet.',pen:'Freehand sketching.',hl:'Wide see-through marker for highlighting.',text:'Tap where the note goes, type, Place.',callout:'Drag from the point you are calling out to where the note box goes, then type.',cloud:'Drag a box to draw a revision cloud.',rect:'Drag a box.',ellipse:'Drag a box to fit the ellipse.',line:'Drag from start to end.',arrow:'Drag from tail to point.',length:'Drag across what you want to measure.',area:'Tap each corner, then Done.',count:'Tap each item; numbers add up. Done to finish.',stamp:'Pick a stamp in the bar above, then tap the page.',eraser:'Tap a markup to delete it.'};
+const TIPS={select:'Tap a markup to select it; drag to move. Drag the round handles to adjust dimension ends, corners and points. Then edit text, duplicate, delete or set status.',pan:'Drag to move around the sheet.',pen:'Freehand sketching.',hl:'Wide see-through marker for highlighting.',text:'Tap where the note goes, type, Place.',callout:'Drag from the point you are calling out to where the note box goes, then type.',cloud:'Drag a box to draw a revision cloud.',rect:'Drag a box.',ellipse:'Drag a box to fit the ellipse.',line:'Drag from start to end.',arrow:'Drag from tail to point.',length:'Drag across what you want to measure.',area:'Press on each corner (slide to fine-tune with the magnifier, lift to place), then Done.',count:'Tap each item; numbers add up. Done to finish.',stamp:'Pick a stamp in the bar above, then tap the page.',eraser:'Tap a markup to delete it.'};
 $('#hTools').innerHTML=TOOLS.map(([id,n])=>`<li><svg viewBox="0 0 24 24"><path d="${I[id]}"/></svg><span><b>${n}</b> · ${TIPS[id]}</span></li>`).join('');
 $('#bHelp').onclick=$('#bHelp2').onclick=()=>{openSheet('sHelp');$('#sHelp .sb').scrollTop=0};
 $('#hNav').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)document.getElementById(b.dataset.h).scrollIntoView({behavior:'smooth',block:'start'})});
