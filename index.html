@@ -101,7 +101,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
 .tots div{background:var(--ch2);border-radius:10px;padding:10px}
 .tots small{display:block;color:var(--mut);font-size:12px}.tots b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .filt{display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
-.opt{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--ln);border-radius:12px;background:var(--ch2);margin-top:10px}
+.opt>small{display:block}.opt{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--ln);border-radius:12px;background:var(--ch2);margin-top:10px}
 .opt b{display:block;font-size:16px}.opt small{color:var(--mut);font-size:14px}
 #svEdit{border-color:var(--acc)}
 .res{display:block;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--ln)}
@@ -180,9 +180,11 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <div class="row"><button class="btn x">Cancel</button><button class="btn pri" id="tdOk">Place</button></div>
 </div></section>
 <section class="sheet dlg" id="sSave"><div class="sh"><span>Save PDF</span><button class="ib x" aria-label="Close">✕</button></div><div class="sb">
-  <button class="opt" id="svEdit"><b>Editable markups</b><small>Recommended. Saved as standard PDF annotations, so you can keep editing them here, in Bluebeam Revu or in Acrobat.</small></button>
-  <button class="opt" id="svFlat"><b>Flattened</b><small>Burns the markups into the drawing so they can no longer be moved or changed. Good for issuing.</small></button>
-  <label class="tog"><input type="checkbox" id="svShare"> Share instead of saving (email, Drive, Teams, text…)</label>
+  <div class="opt" style="border-color:var(--acc)"><b>Editable markups</b><small>Recommended. Markups stay editable here, in Bluebeam Revu and in Acrobat.</small>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="svEditShare">Share / OneDrive…</button><button class="btn" id="svEdit">Save to Downloads</button></div></div>
+  <div class="opt"><b>Flattened</b><small>Burns the markups into the drawing so they can't be changed. Good for issuing.</small>
+    <div class="row" style="margin-top:10px"><button class="btn" id="svFlatShare">Share / OneDrive…</button><button class="btn" id="svFlat">Save to Downloads</button></div></div>
+  <p class="hint" style="white-space:normal;padding:10px 0 0">Share sends the PDF to OneDrive, Drive, email, Teams or a text. Pick OneDrive and choose the project folder.</p>
 </div></section>
 <section class="sheet" id="sHelp"><div class="sh"><span>How to use</span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
   <div class="filt" id="hNav"><button class="chip" data-h="h1">Start</button><button class="chip" data-h="h2">Tools</button><button class="chip" data-h="h3">Measure</button><button class="chip" data-h="h4">Review</button><button class="chip" data-h="h5">Save</button><button class="chip" data-h="h6">Other devices</button></div>
@@ -208,7 +210,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <ol><li>Tap <b>Save PDF</b>.</li>
   <li><b>Editable markups</b> (recommended): markups stay editable here, in Bluebeam Revu and in Acrobat.</li>
   <li><b>Flattened</b>: markups are burned into the drawing for issuing; they can no longer be changed.</li>
-  <li>The file goes to your phone's Downloads, named "… - markup.pdf". Tick <b>Share instead of saving</b> to send it straight to email, Drive or a text.</li></ol>
+  <li>The file goes to your phone's Downloads, named "… - markup.pdf". Or tap <b>Share / OneDrive…</b> to send it straight to a OneDrive folder, email, Drive or a text.</li></ol>
   <h4 id="h6">Using another Android device</h4>
   <ol><li>On the other device, open the app's web address in Chrome (no sign-in needed).</li>
   <li>Tap <b>Install</b>, or three-dot menu → <b>Install app</b>. The PDF Markup icon appears on the home screen.</li>
@@ -663,10 +665,10 @@ async function share(blob,name){const f=new File([blob],name,{type:'application/
   if(!(navigator.canShare&&navigator.canShare({files:[f]}))){toast('Sharing is not available here. Use Save instead.');return}
   try{await navigator.share({files:[f],title:name})}catch(e){if(e&&e.name!=='AbortError')toast('Could not share: '+e.message)}}
 $('#bSave').onclick=()=>{if(!need())return;finishMulti();openSheet('sSave')};
-async function saveAs(flat){closeSheets();busy(true,'Building marked-up PDF…');const sh=$('#svShare').checked;
+async function saveAs(flat,sh){closeSheets();busy(true,'Building marked-up PDF…');
   try{const out=flat?await exportPdf():await exportEditable();busy(false);const b=new Blob([out],{type:'application/pdf'}),n=fname.replace(/\.pdf$/i,'').replace(/ - (markup|flattened)$/,'')+(flat?' - flattened.pdf':' - markup.pdf');sh?await share(b,n):await save(b,n)}
   catch(e){busy(false);console.error(e);toast('Could not build the PDF: '+(e.message||e),5000)}}
-$('#svEdit').onclick=()=>saveAs(false);$('#svFlat').onclick=()=>saveAs(true);
+$('#svEdit').onclick=()=>saveAs(false,0);$('#svFlat').onclick=()=>saveAs(true,0);$('#svEditShare').onclick=()=>saveAs(false,1);$('#svFlatShare').onclick=()=>saveAs(true,1);
 
 /* ---------- editable PDF annotations (write + read) ---------- */
 const PN=n=>L.PDFName.of(n), PS=t=>L.PDFString.of(t), PH=t=>L.PDFHexString.fromText(t||'');
