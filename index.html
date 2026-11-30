@@ -190,7 +190,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
     <div class="row" style="margin-top:10px"><button class="btn" id="svFlatShare">Share / OneDrive…</button><button class="btn" id="svFlat">Save to Downloads</button></div></div>
   <p class="hint" style="white-space:normal;padding:10px 0 0">Share sends the PDF to OneDrive, Drive, email, Teams or a text. Pick OneDrive and choose the project folder.</p>
 </div></section>
-<section class="sheet" id="sHelp"><div class="sh"><span>How to use</span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
+<section class="sheet" id="sHelp"><div class="sh"><span>How to use <small style="color:var(--mut);font-weight:400;font-size:13px">v1.4</small></span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
   <div class="filt" id="hNav"><button class="chip" data-h="h1">Start</button><button class="chip" data-h="h2">Tools</button><button class="chip" data-h="h3">Measure</button><button class="chip" data-h="h4">Review</button><button class="chip" data-h="h5">Save</button><button class="chip" data-h="h6">Other devices</button></div>
   <h4 id="h1">Getting started</h4>
   <ol><li>Install once: open the app's web address in Chrome and tap <b>Install</b> (or three-dot menu → <b>Install app</b>). It then opens from its own home-screen icon, full screen, and works offline.</li>
@@ -230,6 +230,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <label class="f" for="stAuth">Author initials (shown on stamps and in the markups list)</label><input id="stAuth" maxlength="24" placeholder="e.g. EB">
   <label class="tog"><input type="checkbox" id="stPen"> Stylus draws, finger pans (S Pen / active pen)</label>
   <div class="row"><button class="btn" id="stClear">Delete all markups in this file</button></div>
+  <p class="fine" id="ver" style="color:var(--ink);font-weight:600"></p>
   <p class="fine">Markups autosave on this device for each file. Save PDF writes them permanently into a copy of the drawing. Two fingers always pan and pinch-zoom; with tap tools one finger pans too.</p>
 </div></section>
 
@@ -661,6 +662,7 @@ $('#calOk').onclick=()=>{const u=$('#calU').value,v=parseFloat($('#calV').value)
   setScale(s,$('#calAll').checked,calLen.page);closeSheets();toast('Scale calibrated')};
 
 /* help */
+const APP_VERSION='1.4 · handles + magnifier';$('#ver').textContent='App version '+APP_VERSION;
 const TIPS={select:'Tap a markup to select it; drag to move. Drag the round handles to adjust dimension ends, corners and points. Then edit text, duplicate, delete or set status.',pan:'Drag to move around the sheet.',pen:'Freehand sketching.',hl:'Wide see-through marker for highlighting.',text:'Tap where the note goes, type, Place.',callout:'Drag from the point you are calling out to where the note box goes, then type.',cloud:'Drag a box to draw a revision cloud.',rect:'Drag a box.',ellipse:'Drag a box to fit the ellipse.',line:'Drag from start to end.',arrow:'Drag from tail to point.',length:'Drag across what you want to measure.',area:'Press on each corner (slide to fine-tune with the magnifier, lift to place), then Done.',count:'Tap each item; numbers add up. Done to finish.',stamp:'Pick a stamp in the bar above, then tap the page.',eraser:'Tap a markup to delete it.'};
 $('#hTools').innerHTML=TOOLS.map(([id,n])=>`<li><svg viewBox="0 0 24 24"><path d="${I[id]}"/></svg><span><b>${n}</b> · ${TIPS[id]}</span></li>`).join('');
 $('#bHelp').onclick=$('#bHelp2').onclick=()=>{openSheet('sHelp');$('#sHelp .sb').scrollTop=0};
