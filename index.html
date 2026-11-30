@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .page canvas,.page svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .page svg{overflow:visible}
 #props{display:flex;gap:6px;align-items:center;padding:6px 8px;overflow-x:auto;background:var(--ch2);border-top:1px solid var(--ln);scrollbar-width:none;min-height:54px;flex:none}
-.hint{color:var(--mut);font-size:14px;white-space:nowrap;padding:0 6px}
+.hint{color:var(--mut);font-size:14px;white-space:nowrap;padding:0 6px;flex:none}
 .sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--ch2);box-shadow:0 0 0 1px var(--ln);flex:none}
 .sw.on{box-shadow:0 0 0 2px #fff}
 .chip{height:36px;padding:0 12px;border-radius:18px;background:var(--ch);border:1px solid var(--ln);white-space:nowrap;flex:none;font-size:14px;display:inline-flex;align-items:center;gap:6px}
@@ -190,7 +190,7 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
     <div class="row" style="margin-top:10px"><button class="btn" id="svFlatShare">Share / OneDrive…</button><button class="btn" id="svFlat">Save to Downloads</button></div></div>
   <p class="hint" style="white-space:normal;padding:10px 0 0">Share sends the PDF to OneDrive, Drive, email, Teams or a text. Pick OneDrive and choose the project folder.</p>
 </div></section>
-<section class="sheet" id="sHelp"><div class="sh"><span>How to use <small style="color:var(--mut);font-weight:400;font-size:13px">v1.6</small></span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
+<section class="sheet" id="sHelp"><div class="sh"><span>How to use <small style="color:var(--mut);font-weight:400;font-size:13px">v1.7</small></span><button class="ib x" aria-label="Close">✕</button></div><div class="sb help">
   <div class="filt" id="hNav"><button class="chip" data-h="h1">Start</button><button class="chip" data-h="h2">Tools</button><button class="chip" data-h="h3">Measure</button><button class="chip" data-h="h4">Review</button><button class="chip" data-h="h5">Save</button><button class="chip" data-h="h6">Other devices</button></div>
   <h4 id="h1">Getting started</h4>
   <ol><li>Install once: open the app's web address in Chrome and tap <b>Install</b> (or three-dot menu → <b>Install app</b>). It then opens from its own home-screen icon, full screen, and works offline.</li>
@@ -207,6 +207,8 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <li>You can also calibrate from any length dimension you've placed: <b>Select</b> it, fine-tune its ends, then tap <b>Calibrate from this</b>.</li>
   <li><b>Length:</b> drag from end to end. <b>Area:</b> tap each corner, then <b>Done</b> (or tap the first corner again). <b>Count:</b> tap each item, then <b>Done</b>.</li>
   <li><b>Fine-tuning:</b> while you draw, a magnifier appears above your finger with a crosshair, so you can see exactly where the end lands. To adjust a finished dimension, choose <b>Select</b>, tap it and drag its round handles; the length updates live.</li>
+  <li><b>Ortho:</b> with Length, Line, Arrow or Area chosen, tap <b>⟂ Ortho</b> in the bar above the tools to lock lines to horizontal or vertical. It also applies when you drag handles. Tap again to turn off.</li>
+  <li><b>Exact lengths:</b> turn on <b>Type length</b> and, after you drag each dimension (this sets the start and direction), you're asked for its exact length. For a placed dimension: <b>Select</b> it and tap <b>Set length…</b>.</li>
   <li>Open the list icon to see total length, area and count, filter by type, or <b>Export CSV</b> for a spreadsheet.</li></ol>
   <h4 id="h4">Review status</h4>
   <ol><li>Choose <b>Select</b> and tap a markup.</li>
@@ -226,6 +228,11 @@ label.f{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px}
   <ul><li>S Pen users: in Settings turn on <b>Stylus draws, finger pans</b>.</li>
   <li>Search (magnifier) finds text on every sheet. Scanned drawings without text can't be searched.</li>
   <li>Markups made in Bluebeam or Acrobat open as editable markups when the app supports that type; others stay visible on the page.</li></ul>
+</div></section>
+<section class="sheet dlg" id="sLen"><div class="sh"><span id="lnT">Set exact length</span><button class="ib x" aria-label="Close">✕</button></div><div class="sb">
+  <p class="hint" id="lnInfo" style="white-space:normal;padding:0"></p>
+  <div class="row"><input id="lnF" type="number" inputmode="decimal" placeholder="Feet" step="any"><input id="lnI" type="number" inputmode="decimal" placeholder="Inches" step="any"></div>
+  <div class="row"><button class="btn x">Keep as drawn</button><button class="btn pri" id="lnOk">Apply</button></div>
 </div></section>
 <section class="sheet" id="sSet"><div class="sh"><span>Settings</span><button class="ib x" aria-label="Close">✕</button></div><div class="sb">
   <label class="f" for="stAuth">Author initials (shown on stamps and in the markups list)</label><input id="stAuth" maxlength="24" placeholder="e.g. EB">
@@ -473,6 +480,18 @@ let textCb=null;
 function textDlg(title,val,btn,cb){$('#tdT').textContent=title;$('#tdA').value=val||'';$('#tdOk').textContent=btn;textCb=cb;openSheet('sText');setTimeout(()=>$('#tdA').focus(),240)}
 $('#tdOk').onclick=()=>{const v=$('#tdA').value.replace(/\s+$/,'');const cb=textCb;textCb=null;closeSheets();if(cb)cb(v)};
 
+/* ---------- ortho + exact length ---------- */
+let ORTHO=ls.get('ortho',false),FIXLEN=ls.get('fixlen',false);
+const orth=(a,q)=>Math.abs(q[0]-a[0])>=Math.abs(q[1]-a[1])?[q[0],a[1]]:[a[0],q[1]];
+const LENT=['length','line','arrow'];
+let lenTarget=null;
+function lenDlg(m,fresh){lenTarget=m.id;const s=getScale(m.page),L=polyLen(m.pts)*s.per,ft=s.unit==='ft';
+  $('#lnT').textContent=fresh?'Type the length':'Set exact length';
+  $('#lnI').style.display=ft?'':'none';$('#lnF').placeholder=ft?'Feet':'Metres';
+  if(ft){const tin=Math.round(L*12*4)/4,f=Math.floor(tin/12);$('#lnF').value=fresh?'':f;$('#lnI').value=fresh?'':r2(tin-f*12)}else $('#lnF').value=fresh?'':r2(L);
+  $('#lnInfo').textContent=`Scale: ${s.label}. The start stays put; the end moves along the same direction.`;
+  openSheet('sLen');setTimeout(()=>$('#lnF').focus(),240)}
+
 /* ---------- grips + magnifier ---------- */
 const PTYPES=['line','arrow','length','area','poly','polyline','callout','count'],BOXT=['rect','ellipse','cloud'];
 function grips(m){if(PTYPES.includes(m.type))return m.pts;if(BOXT.includes(m.type)){const [x,y,X,Y]=box2(m.pts);return [[x,y],[X,y],[X,Y],[x,Y]]}return []}
@@ -526,10 +545,11 @@ viewer.addEventListener('pointermove',e=>{
   if(G.mode==='pan'){viewer.scrollLeft=G.sl-(e.clientX-G.sx);viewer.scrollTop=G.st-(e.clientY-G.sy);return}
   if(G.mode==='draw'&&draft){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     if(FREE.includes(draft.type)){for(const ev of (evs.length?evs:[e])){const q=toPage(G.pi,ev.clientX,ev.clientY),l=draft.pts[draft.pts.length-1];if(dist(q,l)>0.8/zoom)draft.pts.push(q)}}
-    else{draft.pts[1]=toPage(G.pi,e.clientX,e.clientY);loupe(e.clientX,e.clientY,G.pi,draft.pts[1],draft.cal?'':mtxt(draft))}
+    else{let q=toPage(G.pi,e.clientX,e.clientY);if((ORTHO||e.shiftKey)&&LENT.includes(draft.type))q=orth(draft.pts[0],q);draft.pts[1]=q;loupe(e.clientX,e.clientY,G.pi,draft.pts[1],draft.cal?'':mtxt(draft))}
     drawPage(G.pi);return}
-  if(G.mode==='vertex'&&draft){const q=toPage(G.pi,e.clientX,e.clientY);draft.pts[draft.pts.length-1]=q;drawPage(G.pi);loupe(e.clientX,e.clientY,G.pi,q,'');return}
-  if(G.mode==='grip'){const r=toPage(G.pi,e.clientX,e.clientY),q=[r[0]+G.off[0],r[1]+G.off[1]];
+  if(G.mode==='vertex'&&draft){let q=toPage(G.pi,e.clientX,e.clientY);if((ORTHO||e.shiftKey)&&draft.pts.length>1)q=orth(draft.pts[draft.pts.length-2],q);draft.pts[draft.pts.length-1]=q;drawPage(G.pi);loupe(e.clientX,e.clientY,G.pi,q,'');return}
+  if(G.mode==='grip'){const r=toPage(G.pi,e.clientX,e.clientY);let q=[r[0]+G.off[0],r[1]+G.off[1]];
+    if(ORTHO||e.shiftKey){const p=G.m.pts,n=p.length,k=G.k;if(LENT.includes(G.m.type)&&n===2)q=orth(p[1-k],q);else if(['area','poly','polyline'].includes(G.m.type)&&n>1)q=orth(p[(k-1+n)%n],q)}
     if(!G.set){pushUndo();G.m=M.find(x=>x.id===G.m.id);G.set=gripSetter(G.m,G.k)}G.set(q);drawPage(G.pi);loupe(e.clientX,e.clientY,G.pi,q,mtxt(G.m));return}
   if(G.mode==='move'){const q=toPage(G.m.page,e.clientX,e.clientY),dx=q[0]-G.last[0],dy=q[1]-G.last[1];if(!G.pushed){if(!moved)return;pushUndo();G.pushed=true;G.m=M.find(x=>x.id===G.m.id)}
     G.m.pts.forEach(pp=>{pp[0]+=dx;pp[1]+=dy});G.last=q;drawPage(G.m.page)}
@@ -552,7 +572,7 @@ function finishDraft(){const d=draft;draft=null;if(!d)return;const pi=d.page;
   if(SHAPE.includes(d.type)&&dist(d.pts[0],d.pts[1])<4/zoom){drawPage(pi);if(d.type==='callout')toast('Drag from the point you are calling out to where the note goes');return}
   if(d.cal){calib=false;d.width=1;const m=commit(d);setTool('select');sel=m.id;calPending=m.id;drawAll();renderProps();showFinish();toast('Drag the round ends to fine-tune, then tap Set length',4500);return}
   if(d.type==='callout'){drawPage(pi);textDlg('Callout note','', 'Place',v=>{if(v){d.text=v;commit(d)}});return}
-  commit(d)}
+  const cm=commit(d);if(FIXLEN&&LENT.includes(d.type))lenDlg(cm,1)}
 function doTap(h){
   if(tool==='select'){const m=hitTest(h);sel=m?m.id:null;drawAll();renderProps();return}
   if(!h)return;
@@ -587,6 +607,8 @@ function renderProps(){const m=sel&&M.find(x=>x.id===sel),t=m?m.type:tool,cur=m|
     if(!['text','stamp','count'].includes(t)){const W=t==='hl'?HLW:WIDTHS,cw=m?m.width:W[cur.wi];h+=WN.map((n,i)=>`<button class="chip${W[i]===cw?' on':''}" data-w="${i}">${n}</button>`).join('')}
     if(['text','callout'].includes(t))h+=SIZES.map(s=>`<button class="chip${s===cur.size?' on':''}" data-s="${s}">${s} pt</button>`).join('');
     if(t==='stamp')h+=STAMPS.map(([n,c],i)=>`<button class="chip${i===cur.stamp?' on':''}" data-st="${i}" style="${i===cur.stamp?'':'color:'+c}">${esc(n)}</button>`).join('');
+    if([...LENT,'area','poly','polyline'].includes(t))h+=`<span class="sep"></span><button class="chip${ORTHO?' on':''}" data-a="ortho">⟂ Ortho</button>`;
+    if(LENT.includes(t))h+=m?'<button class="chip" data-a="setlen">Set length…</button>':`<button class="chip${FIXLEN?' on':''}" data-a="fixlen">Type length</button>`;
     if(['length','area','count'].includes(t))h+=`<span class="sep"></span><button class="chip" data-a="scale">Scale: ${esc(getScale(m?m.page:curPage).label)}</button>`}
   $('#props').innerHTML=h}
 $('#props').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=sel&&M.find(x=>x.id===sel),d=b.dataset;
@@ -595,6 +617,9 @@ $('#props').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.w){const i=+d.w;if(m)apply(x=>x.width=(x.type==='hl'?HLW:WIDTHS)[i]);else tp(tool).wi=i}
   if(d.s){const s=+d.s;if(m)apply(x=>x.size=s);else tp(tool).size=s}
   if(d.st){tp('stamp').stamp=+d.st}
+  if(d.a==='ortho'){ORTHO=!ORTHO;ls.set('ortho',ORTHO);toast(ORTHO?'Ortho on: horizontal or vertical only':'Ortho off')}
+  if(d.a==='fixlen'){FIXLEN=!FIXLEN;ls.set('fixlen',FIXLEN);toast(FIXLEN?'After each line you will be asked for its exact length':'Type length off')}
+  if(d.a==='setlen'&&m){lenDlg(m,0);return}
   if(d.a==='del'){del(sel);return}
   if(d.stat&&m){const v=m.status===d.stat?null:d.stat;apply(x=>{x.status=v;x.statusBy=v?settings.author:'';x.statusAt=v?Date.now():null});toast(v?'Status: '+v:'Status cleared');renderProps();return}
   if(d.a==='dup'&&m){const c=JSON.parse(JSON.stringify(m));delete c.status;delete c.statusBy;delete c.statusAt;c.pts.forEach(p=>{p[0]+=12;p[1]+=12});const n=commit(c);sel=n.id;drawPage(n.page)}
@@ -664,6 +689,10 @@ function setScale(s,all,page){if(all){defScale=s;scales={}}else scales[page]=s;d
 $('#scOk').onclick=()=>{setScale(PRESETS[+$('#scSel').value],$('#scAll').checked,curPage);closeSheets();toast('Scale set')};
 let calLen=null;
 $('#scCal').onclick=()=>{closeSheets();finishMulti();calib=true;toast('Drag a line across a dimension you know',4000)};
+$('#lnOk').onclick=()=>{const m=M.find(x=>x.id===lenTarget);if(!m){closeSheets();return}const s=getScale(m.page),ft=s.unit==='ft',v=parseFloat($('#lnF').value)||0,inch=ft?parseFloat($('#lnI').value)||0:0,real=ft?v+inch/12:v;
+  if(!(real>0)){toast('Enter a length');return}
+  pushUndo();const mm=M.find(x=>x.id===lenTarget),[a,b]=mm.pts,d0=dist(a,b),L=real/s.per,ux=d0?(b[0]-a[0])/d0:1,uy=d0?(b[1]-a[1])/d0:0;
+  mm.pts[1]=[a[0]+ux*L,a[1]+uy*L];closeSheets();changed(mm.page);renderProps();toast('Length set to '+fmtLen(real,s.unit))};
 $('#calU').onchange=e=>{$('#calI').style.display=e.target.value==='ft'?'':'none';$('#calV').placeholder={ft:'Feet',m:'Metres',mm:'Millimetres'}[e.target.value]};
 $('#calOk').onclick=()=>{const u=$('#calU').value,v=parseFloat($('#calV').value)||0,inch=parseFloat($('#calI').value)||0;
   const real=u==='ft'?v+inch/12:u==='m'?v:v/1000;if(!calLen||!(real>0)){toast('Enter the real length');return}
@@ -673,7 +702,7 @@ $('#calOk').onclick=()=>{const u=$('#calU').value,v=parseFloat($('#calV').value)
   toast('Scale calibrated')};
 
 /* help */
-const APP_VERSION='1.6 · adjustable calibration';$('#ver').textContent='App version '+APP_VERSION;
+const APP_VERSION='1.7 · ortho + exact length';$('#ver').textContent='App version '+APP_VERSION;
 const TIPS={select:'Tap a markup to select it; drag to move. Drag the round handles to adjust dimension ends, corners and points. Then edit text, duplicate, delete or set status.',pan:'Drag to move around the sheet.',pen:'Freehand sketching.',hl:'Wide see-through marker for highlighting.',text:'Tap where the note goes, type, Place.',callout:'Drag from the point you are calling out to where the note box goes, then type.',cloud:'Drag a box to draw a revision cloud.',rect:'Drag a box.',ellipse:'Drag a box to fit the ellipse.',line:'Drag from start to end.',arrow:'Drag from tail to point.',length:'Drag across what you want to measure.',area:'Press on each corner (slide to fine-tune with the magnifier, lift to place), then Done.',count:'Tap each item; numbers add up. Done to finish.',stamp:'Pick a stamp in the bar above, then tap the page.',eraser:'Tap a markup to delete it.'};
 $('#hTools').innerHTML=TOOLS.map(([id,n])=>`<li><svg viewBox="0 0 24 24"><path d="${I[id]}"/></svg><span><b>${n}</b> · ${TIPS[id]}</span></li>`).join('');
 $('#bHelp').onclick=$('#bHelp2').onclick=()=>{openSheet('sHelp');$('#sHelp .sb').scrollTop=0};
